@@ -1,0 +1,9 @@
+{
+  "ip": "192.168.1.100",
+  "username": "admin",
+  "password": "REPLACE_WITH_YOUR_CAMERA_PASSWORD",
+  "rtsp_port": 554,
+  "onvif_port": 80,
+  "dvrip_port": 37777,
+  "camera_name": "Living Room (ASH21-B-V2)"
+}
