@@ -67,36 +67,6 @@ Once video and Pan/Tilt work locally:
 
 ---
 
-## Project Files
-
-### Frigate + ONVIF-to-DVRIP PTZ Bridge (`frigate-unraid/`)
-
-| File | Purpose |
-| :--- | :--- |
-| [`frigate-unraid/bridge/dvrip_ptz.py`](./frigate-unraid/bridge/dvrip_ptz.py) | Pure-Python TCP `37777` client (Dahua `0xa0`/`0xb0` Gen2+Gen1 auth, persistent socket, `0xf6` JSON-RPC `ptz.start`/`ptz.stop`/presets). |
-| [`frigate-unraid/bridge/onvif_bridge.py`](./frigate-unraid/bridge/onvif_bridge.py) | Lightweight ONVIF SOAP server (port `8088`) translating Frigate's ONVIF PTZ calls into `DvripPTZClient` commands on `<CAMERA_IP>:37777`. |
-| [`frigate-unraid/bridge/Dockerfile`](./frigate-unraid/bridge/Dockerfile) | Packages the PTZ bridge on `python:3.12-alpine` (~15 MB image, zero pip installs). |
-| [`frigate-unraid/docker-compose.yml`](./frigate-unraid/docker-compose.yml) | Runs `amcrest-ptz-bridge` and `frigate:stable` together on Unraid/Docker. |
-| [`frigate-unraid/frigate/config.yml`](./frigate-unraid/frigate/config.yml) | Frigate config with `go2rtc` 1080p/sub-stream URLs (`&unicast=true&proto=Onvif`), motion recording, detection, and ONVIF bridge config. |
-| [`frigate-unraid/.env.example`](./frigate-unraid/.env.example) | Template for camera IP, credentials, and timezone. |
-| [`frigate-unraid/deploy_to_unraid.sh`](./frigate-unraid/deploy_to_unraid.sh) | One-command SSH/SCP deployment script for Unraid + Docker Compose Manager. |
-| [`frigate-unraid/UNRAID_SETUP.md`](./frigate-unraid/UNRAID_SETUP.md) | Unraid-specific deployment and router isolation guide. |
-
-### Standalone Local Viewer (`local-viewer/`)
-
-| File | Purpose |
-| :--- | :--- |
-| [`local-viewer/server.py`](./local-viewer/server.py) | Pure-Python HTTP server (`localhost:8090`) managing `go2rtc`, local `config.json` (`0600`), snapshots, LAN discovery, and PTZ APIs. |
-| [`local-viewer/dvrip_ptz.py`](./local-viewer/dvrip_ptz.py) | Native Dahua TCP `37777` (`0xf6` JSON-RPC) PTZ controller. |
-| [`local-viewer/onvif_ptz.py`](./local-viewer/onvif_ptz.py) | Pure-Python ONVIF client + Dahua UDP `37810` LAN discovery. |
-| [`local-viewer/static/index.html`](./local-viewer/static/index.html) | Dark-mode local dashboard (MSE/WebRTC player muted by default with audio toggle, 8-way PTZ D-pad, WASD/Arrow keys, nudge mode, presets). |
-| [`local-viewer/config.example.json`](./local-viewer/config.example.json) | Example local configuration file. |
-| [`local-viewer/start.sh`](./local-viewer/start.sh) / [`local-viewer/stop.sh`](./local-viewer/stop.sh) | Start/stop helper scripts. |
-| [`local-viewer/README.md`](./local-viewer/README.md) | Local viewer quick-start guide. |
-
-### Documentation (`docs/`)
-
-| File | Purpose |
-| :--- | :--- |
-| [`docs/architecture.md`](./docs/architecture.md) | System architecture diagram and component breakdown. |
-| [`docs/reverse-engineering.md`](./docs/reverse-engineering.md) | Full investigation log with exact discovery, RTSP, ONVIF, Dahua `37777`, and Frigate debugging commands. |
+## Documentation
+- **[`docs/architecture.md`](./docs/architecture.md)** — System architecture diagram and component breakdown.
+- **[`docs/reverse-engineering.md`](./docs/reverse-engineering.md)** — Full investigation log with exact discovery, RTSP, ONVIF, Dahua `37777`, and Frigate debugging commands.
