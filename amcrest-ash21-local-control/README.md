@@ -1,6 +1,8 @@
-# Amcrest ASH21-B-V2 — 100% Local Frigate & PTZ Engineering Report
+# Amcrest ASH21-B-V2 — 100% Local Control, Viewer & Frigate PTZ Bridge
 
-This report documents everything we discovered, reverse-engineered, built, and deployed to move an **Amcrest SmartHome ASH21-B-V2** completely off Amcrest's cloud/app ecosystem and onto a local **Unraid** server running **Frigate** — including the exact commands, protocol probes, and verification queries used at each step.
+This project documents everything discovered, reverse-engineered, built, and deployed to take an **Amcrest SmartHome ASH21-B-V2** completely off Amcrest's cloud/app ecosystem — providing both:
+- **[`local-viewer/`](./local-viewer/README.md):** A standalone, zero-dependency Python 3 + `go2rtc` local web dashboard (no Docker required) with low-latency H.265 video, 8-way PTZ D-pad, keyboard controls, and presets.
+- **[`frigate-unraid/`](./frigate-unraid/UNRAID_SETUP.md):** A Dockerized **ONVIF-to-DVRIP PTZ bridge** + **Frigate NVR** stack for Unraid (or any Docker host) with 1080p recording, AI object detection, and native PTZ controls inside Frigate.
 
 *(All personal identifiers — username paths, serial numbers, MAC addresses, device IDs, server hostnames, credentials, and specific LAN IPs — have been redacted so this report is safe to share.)*
 
@@ -239,25 +241,30 @@ curl -fsS "http://127.0.0.1:1984/api/streams?src=amcrest_hd&video=all&audio=all"
 
 ## 3. What Each Piece of Code Does
 
-### Unraid Production Stack (`/boot/config/plugins/compose.manager/projects/frigate` & `/mnt/user/appdata/frigate`)
+### Unraid Production Stack (`frigate-unraid/`)
 
 | File | Purpose |
 | :--- | :--- |
-| `bridge/dvrip_ptz.py` | Pure-Python TCP `37777` client. Implements Dahua `0xa0`/`0xb0` Gen2+Gen1 challenge-response auth, persistent socket reconnect, `0xf6` JSON-RPC framing, `ptz.factory.instance`, 8-way `ptz.start` / `ptz.stop` (speed `1–8`), and preset slots (`GotoPreset`, `SetPreset`, `ClearPreset`). |
-| `bridge/onvif_bridge.py` | Lightweight HTTP/SOAP server (port `8088`) implementing the exact ONVIF subset Frigate expects (`GetSystemDateAndTime`, `GetDeviceInformation`, `GetServices`, `GetCapabilities`, `GetVideoSources`, `GetProfiles`, `GetConfigurationOptions`, `ContinuousMove`, `Stop`, `GetPresets`, `GotoPreset`, `SetPreset`, `RemovePreset`). Translates incoming SOAP PTZ calls into `DvripPTZClient` calls on `<CAMERA_IP>:37777`. |
-| `bridge/Dockerfile` | Packages `dvrip_ptz.py` and `onvif_bridge.py` on `python:3.12-alpine` (~15 MB image, zero pip installs). |
-| `docker-compose.yml` | Runs `amcrest-ptz-bridge` and `ghcr.io/blakeblackshear/frigate:stable` on the same Docker network (`frigate_default`), mounts `/mnt/user/appdata/frigate/...` and `/mnt/user/data/frigate/media`, and sets Unraid WebUI labels. |
-| `config/config.yml` | Configures Frigate's built-in `go2rtc` for `living_room` (1080p main stream) and `living_room_sub` (sub-stream for low-CPU detection), sets motion recording + snapshot retention, and points `onvif:` at `amcrest-ptz-bridge:8088`. |
-| `deploy_to_unraid.sh` | Automated SSH/SCP deployment script that copies the stack, registers it with Unraid's Docker Compose Manager, and starts the containers. |
+| [`frigate-unraid/bridge/dvrip_ptz.py`](./frigate-unraid/bridge/dvrip_ptz.py) | Pure-Python TCP `37777` client. Implements Dahua `0xa0`/`0xb0` Gen2+Gen1 challenge-response auth, persistent socket reconnect, `0xf6` JSON-RPC framing, `ptz.factory.instance`, 8-way `ptz.start` / `ptz.stop` (speed `1–8`), and preset slots (`GotoPreset`, `SetPreset`, `ClearPreset`). |
+| [`frigate-unraid/bridge/onvif_bridge.py`](./frigate-unraid/bridge/onvif_bridge.py) | Lightweight HTTP/SOAP server (port `8088`) implementing the exact ONVIF subset Frigate expects (`GetSystemDateAndTime`, `GetDeviceInformation`, `GetServices`, `GetCapabilities`, `GetVideoSources`, `GetProfiles`, `GetConfigurationOptions`, `ContinuousMove`, `Stop`, `GetPresets`, `GotoPreset`, `SetPreset`, `RemovePreset`). Translates incoming SOAP PTZ calls into `DvripPTZClient` calls on `<CAMERA_IP>:37777`. |
+| [`frigate-unraid/bridge/Dockerfile`](./frigate-unraid/bridge/Dockerfile) | Packages `dvrip_ptz.py` and `onvif_bridge.py` on `python:3.12-alpine` (~15 MB image, zero pip installs). |
+| [`frigate-unraid/docker-compose.yml`](./frigate-unraid/docker-compose.yml) | Runs `amcrest-ptz-bridge` and `ghcr.io/blakeblackshear/frigate:stable` on the same Docker network (`frigate_default`), mounts `/mnt/user/appdata/frigate/...` and `/mnt/user/data/frigate/media`, and sets Unraid WebUI labels. |
+| [`frigate-unraid/frigate/config.yml`](./frigate-unraid/frigate/config.yml) | Configures Frigate's built-in `go2rtc` for `living_room` (1080p main stream) and `living_room_sub` (sub-stream for low-CPU detection), sets motion recording + snapshot retention, and points `onvif:` at `amcrest-ptz-bridge:8088`. |
+| [`frigate-unraid/.env.example`](./frigate-unraid/.env.example) | Environment template for camera IP, credentials, and timezone. |
+| [`frigate-unraid/deploy_to_unraid.sh`](./frigate-unraid/deploy_to_unraid.sh) | Automated SSH/SCP deployment script that copies the stack, registers it with Unraid's Docker Compose Manager, and starts the containers. |
+| [`frigate-unraid/UNRAID_SETUP.md`](./frigate-unraid/UNRAID_SETUP.md) | Step-by-step Unraid deployment and router isolation guide. |
 
-### Standalone Mac Local Viewer (`amcrest-local-cam/`)
+### Standalone Local Viewer (`local-viewer/`)
 
 | File | Purpose |
 | :--- | :--- |
-| `server.py` | Standalone Python HTTP server (`localhost:8090`) that manages a local `go2rtc` binary (`localhost:1984`), handles local `config.json` (`0600`), snapshots, LAN discovery, and PTZ REST endpoints. |
-| `onvif_ptz.py` | Pure-Python ONVIF client + Dahua UDP `37810` (`DHDiscover.search`) LAN camera discovery. |
-| `static/index.html` | Dark-mode local dashboard with MSE/WebRTC live player (muted by default with an audio toggle to prevent mic-to-speaker feedback), 8-way PTZ D-pad, WASD/Arrow key support, tap-to-nudge mode, and preset manager. |
-| `start.sh` / `stop.sh` | Helper scripts to start/stop the standalone Mac viewer anytime. |
+| [`local-viewer/server.py`](./local-viewer/server.py) | Standalone Python HTTP server (`localhost:8090`) that manages a local `go2rtc` binary (`localhost:1984`), handles local `config.json` (`0600`), snapshots, LAN discovery, and PTZ REST endpoints. |
+| [`local-viewer/dvrip_ptz.py`](./local-viewer/dvrip_ptz.py) | Native Dahua TCP `37777` (`0xf6` JSON-RPC) PTZ controller used by the local server. |
+| [`local-viewer/onvif_ptz.py`](./local-viewer/onvif_ptz.py) | Pure-Python ONVIF client + Dahua UDP `37810` (`DHDiscover.search`) LAN camera discovery. |
+| [`local-viewer/static/index.html`](./local-viewer/static/index.html) | Dark-mode local dashboard with MSE/WebRTC live player (muted by default with an audio toggle to prevent mic-to-speaker feedback), 8-way PTZ D-pad, WASD/Arrow key support, tap-to-nudge mode, and preset manager. |
+| [`local-viewer/config.example.json`](./local-viewer/config.example.json) | Sanitized example configuration file. |
+| [`local-viewer/start.sh`](./local-viewer/start.sh) / [`local-viewer/stop.sh`](./local-viewer/stop.sh) | Helper scripts to start/stop the standalone local viewer anytime. |
+| [`local-viewer/README.md`](./local-viewer/README.md) | Quick-start instructions including downloading `go2rtc`. |
 
 ---
 
