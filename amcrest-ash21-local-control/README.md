@@ -6,24 +6,7 @@ Includes two ready-to-use setups:
 - **[`local-viewer/`](./local-viewer/README.md):** Standalone, zero-dependency Python 3 + `go2rtc` local web dashboard (no Docker required) with low-latency H.265 video, 8-way PTZ D-pad, keyboard controls, and presets.
 - **[`frigate-unraid/`](./frigate-unraid/UNRAID_SETUP.md):** Dockerized **ONVIF-to-DVRIP PTZ bridge** + **Frigate NVR** stack for Unraid (or any Docker host) with 1080p recording, AI object detection, and native PTZ controls inside Frigate.
 
-> Want the full protocol deep-dive (UDP `37810` discovery, RTSP `&unicast=true&proto=Onvif`, Dahua `0xa0`/`0xb0` + `0xf6` TCP `37777` PTZ reverse-engineering, and Frigate ONVIF debugging commands)? See **[`docs/reverse-engineering.md`](./docs/reverse-engineering.md)**.
-
----
-
-## Architecture
-
-```mermaid
-flowchart LR
-    CAM["Amcrest ASH21-B-V2<br/>&lt;CAMERA_IP&gt;<br/>(WAN Blocked)"]
-    BRIDGE["amcrest-ptz-bridge<br/>(Python 3.12 Alpine)<br/>Port 8088"]
-    FRIGATE["Frigate NVR + go2rtc<br/>&lt;UNRAID_IP&gt;<br/>Ports 5000 / 8971"]
-    BROWSER["Browser / Local Clients<br/>http://&lt;UNRAID_IP&gt;:5000"]
-
-    CAM -- "RTSP Port 554 (H.265 1080p + Sub)<br/>&unicast=true&proto=Onvif" --> FRIGATE
-    FRIGATE -- "ONVIF SOAP PTZ<br/>ContinuousMove / Stop / Presets" --> BRIDGE
-    BRIDGE -- "Dahua DVRIP 0xa0/0xb0 Auth<br/>+ 0xf6 JSON-RPC ptz.start/stop<br/>TCP Port 37777" --> CAM
-    FRIGATE -- "MSE / WebRTC Live View,<br/>Recordings & PTZ UI" --> BROWSER
-```
+> For technical details, see **[`docs/architecture.md`](./docs/architecture.md)** and **[`docs/reverse-engineering.md`](./docs/reverse-engineering.md)**.
 
 ---
 
@@ -115,4 +98,5 @@ Once video and Pan/Tilt work locally:
 
 | File | Purpose |
 | :--- | :--- |
+| [`docs/architecture.md`](./docs/architecture.md) | System architecture diagram and component breakdown. |
 | [`docs/reverse-engineering.md`](./docs/reverse-engineering.md) | Full investigation log with exact discovery, RTSP, ONVIF, Dahua `37777`, and Frigate debugging commands. |
