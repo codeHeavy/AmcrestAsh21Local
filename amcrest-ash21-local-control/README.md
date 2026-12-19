@@ -28,7 +28,64 @@ flowchart LR
 
 ---
 
-## 2. How We Figured Everything Out (With Exact Commands)
+## 2. Quick Start — Using This With Your Own Camera
+
+### Prerequisites (One-Time Camera Setup)
+1. **Initialize the camera once:** The Amcrest ASH21-B-V2 has no built-in web UI for initial Wi-Fi/password setup. Pair it once to your **2.4 GHz Wi-Fi** using the Amcrest Smart Home app (or Ethernet Only Setup → switch to Wi-Fi in app settings) and record the **local device password** you create.
+2. **Find & pin its local IP:** Look up the camera's IP in your router (or use the UDP `37810` discovery snippet below) and create a **DHCP Reservation** in your router so its IP doesn't change.
+3. **Clone this repo:**
+   ```bash
+   git clone git@github.com:codeHeavy/SideQuests.git
+   cd SideQuests/amcrest-ash21-local-control
+   ```
+
+### Option A — Standalone Local Viewer (macOS / Linux, No Docker)
+1. Download the `go2rtc` binary for your OS/CPU from [AlexxIT/go2rtc Releases](https://github.com/AlexxIT/go2rtc/releases) into `local-viewer/bin/go2rtc` and make it executable (`chmod +x local-viewer/bin/go2rtc`).
+2. Start the local server:
+   ```bash
+   cd local-viewer
+   ./start.sh
+   ```
+3. Open **http://localhost:8090** in your browser → click **Camera Settings** → click **Discover** (or type your camera's IP), enter username `admin` and your camera's local device password, and click **Save & Connect**.
+   - Your credentials are saved only on your machine in `local-viewer/config.json` (`chmod 600`, gitignored).
+
+### Option B — Frigate NVR + PTZ Bridge on Unraid / Docker
+1. Copy the example environment file and fill in your own camera details:
+   ```bash
+   cd frigate-unraid
+   cp .env.example .env
+   chmod 600 .env
+   ```
+   Edit `.env`:
+   ```dotenv
+   CAM_IP=192.168.1.100                  # Your camera's local IP
+   CAM_USER=admin                        # Usually admin
+   CAM_PASS=YourDevicePassword           # Raw local device password (used by PTZ bridge)
+   RTSP_PASS=YourDevicePassword          # URL-encode special chars (@, #, :, /) if any
+   TZ=America/Los_Angeles                # Your timezone
+   ```
+2. **On any Docker host:**
+   - Adjust the volume paths in `docker-compose.yml` if you are not on Unraid (defaults use `/mnt/user/appdata/frigate/...` and `/mnt/user/data/frigate/media`).
+   - Copy `frigate/config.yml` into your Frigate config directory and start both containers:
+     ```bash
+     docker compose up -d --build
+     ```
+3. **On Unraid (automated):**
+   - Run the deploy script with your Unraid server's IP (automatically registers the `frigate` stack in Unraid's Docker Compose Manager if installed):
+     ```bash
+     ./deploy_to_unraid.sh <YOUR_UNRAID_IP>
+     ```
+4. Open **`http://<YOUR_SERVER_IP>:5000`** (or `https://<YOUR_SERVER_IP>:8971`) — your `living_room` camera will stream 1080p video with working Pan/Tilt buttons inside Frigate.
+
+### Step 3 — Cut Off Cloud Access on Your Router
+Once video and Pan/Tilt work locally:
+1. Delete the Amcrest mobile app.
+2. In your router's firewall/access control, block **outbound internet (WAN) services** (DNS, HTTPS, WWW) for `<YOUR_CAMERA_IP>` — avoid router "All services" IP rules that also block LAN-to-LAN traffic.
+3. *(Optional)* If you run **Pi-hole** or **AdGuard Home**, add `<YOUR_CAMERA_IP>` to a blocked group with a wildcard deny rule (`.*`) as a second layer.
+
+---
+
+## 3. How We Figured Everything Out (With Exact Commands)
 
 ### A. Discovering the Camera on the LAN
 Initial `arp -a` and fast TCP port scans missed the Wi-Fi camera because low-power Wi-Fi cameras can take >400 ms to answer TCP SYN packets. Since Amcrest is an OEM partner of **Dahua**, we broadcast a raw **Dahua `DHDiscover.search` UDP packet on port `37810`**:
@@ -239,7 +296,7 @@ curl -fsS "http://127.0.0.1:1984/api/streams?src=amcrest_hd&video=all&audio=all"
 
 ---
 
-## 3. What Each Piece of Code Does
+## 4. What Each Piece of Code Does
 
 ### Unraid Production Stack (`frigate-unraid/`)
 
@@ -268,7 +325,7 @@ curl -fsS "http://127.0.0.1:1984/api/streams?src=amcrest_hd&video=all&audio=all"
 
 ---
 
-## 4. Current Unraid Deployment Summary
+## 5. Reference Deployment Summary
 
 - **Compose Manager Stack:** `/boot/config/plugins/compose.manager/projects/frigate` (`name: frigate`)
 - **Appdata Directory:** `/mnt/user/appdata/frigate/` (`bridge/`, `config/`, `ptz-bridge/`)
