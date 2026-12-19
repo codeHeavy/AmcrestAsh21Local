@@ -1,0 +1,14 @@
+# Secrets & local runtime configs
+.env
+config.json
+go2rtc.yaml
+presets.json
+
+# Binaries & build artifacts
+bin/
+__pycache__/
+*.pyc
+*.pyo
+*.log
+*.pid
+.DS_Store

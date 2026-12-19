@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Amcrest Local Viewer & PTZ</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1f2630;
+    --border: #2c3543;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 16px;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--muted);
+    display: inline-block;
+  }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.warn { background: var(--warn); }
+  .dot.err { background: var(--danger); }
+  .badge {
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  button, .btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    user-select: none;
+  }
+  button:hover { background: #293241; border-color: #3d4a5d; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: var(--accent-hover); }
+  button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: #fca5a5; }
+  button.danger:hover { background: #3b1c20; border-color: var(--danger); }
+
+  main {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 16px;
+    padding: 16px 20px;
+    flex: 1;
+    max-width: 1600px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  @media (max-width: 960px) {
+    main { grid-template-columns: 1fr; }
+  }
+
+  .video-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .video-stage {
+    position: relative;
+    background: #000;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .video-stage iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: #000;
+  }
+  .video-placeholder {
+    text-align: center;
+    padding: 24px;
+    color: var(--muted);
+    max-width: 420px;
+  }
+  .video-placeholder h2 { color: var(--text); font-size: 18px; margin-bottom: 8px; }
+  .video-placeholder p { font-size: 14px; line-height: 1.5; margin-bottom: 16px; }
+  .video-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .bar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .card h3 {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--text);
+  }
+
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    max-width: 240px;
+    margin: 0 auto 14px;
+  }
+  .dpad button {
+    height: 54px;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 600;
+    border-radius: 10px;
+  }
+  .dpad button.stop-btn {
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    background: #241920;
+    border-color: #4c2329;
+    color: #fca5a5;
+  }
+  .dpad button.stop-btn:hover { background: #3b1c20; border-color: var(--danger); }
+
+  .control-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .control-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 10px;
+    line-height: 1.4;
+  }
+
+  .preset-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+    margin-bottom: 10px;
+  }
+  .preset-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+  .preset-item span { cursor: pointer; flex: 1; }
+  .preset-item span:hover { color: var(--accent); }
+  .preset-add {
+    display: flex;
+    gap: 6px;
+  }
+  input[type="text"], input[type="password"], input[type="number"] {
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    z-index: 100;
+    max-width: 360px;
+  }
+  .toast.show { opacity: 1; }
+  .toast.err { border-color: var(--danger); color: #fecaca; }
+  .toast.ok { border-color: var(--ok); color: #bbf7d0; }
+
+  /* Settings Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.65);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 460px;
+    padding: 20px;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+  }
+  .modal h2 { font-size: 17px; margin-bottom: 6px; }
+  .modal p.sub { font-size: 13px; color: var(--muted); margin-bottom: 16px; line-height: 1.4; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .modal-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .discover-results {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .discover-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span id="statusDot" class="dot"></span>
+    <span id="camTitle">Amcrest Local Viewer</span>
+    <span id="camIpBadge" class="badge">192.168.1.100</span>
+    <span class="badge">100% Local · No Cloud</span>
+  </div>
+  <div class="header-actions">
+    <button id="btnSettings" class="primary">⚙ Camera Settings</button>
+  </div>
+</header>
+
+<main>
+  <section class="video-card">
+    <div id="videoStage" class="video-stage">
+      <div id="videoPlaceholder" class="video-placeholder">
+        <h2>Enter Camera Password to Stream</h2>
+        <p>
+          Your Amcrest ASH21-B-V2 was found on the local network at <strong id="placeholderIp">192.168.1.100</strong>.
+          Enter the local device password (created during initial setup) in Settings to start streaming and PTZ control.
+        </p>
+        <button class="primary" onclick="openSettings()">Open Camera Settings</button>
+      </div>
+      <iframe id="streamFrame" style="display:none" allow="autoplay; fullscreen"></iframe>
+    </div>
+    <div class="video-bar">
+      <div class="bar-group">
+        <button id="btnHD" class="active" onclick="setStream('amcrest_hd')">HD (Main)</button>
+        <button id="btnSD" onclick="setStream('amcrest_sd')">SD (Sub)</button>
+        <button onclick="reloadStream()">↻ Reload</button>
+      </div>
+      <div class="bar-group">
+        <button id="btnAudio" onclick="toggleAudio()">🔇 Audio Off</button>
+        <button onclick="takeSnapshot()">📷 Snapshot</button>
+        <button onclick="toggleFullscreen()">⛶ Fullscreen</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="sidebar">
+    <div class="card">
+      <h3>
+        <span>Pan / Tilt Control</span>
+        <span id="ptzBadge" class="badge">DVRIP 37777</span>
+      </h3>
+      <div class="dpad" id="dpad">
+        <button data-pan="-1" data-tilt="1" title="Up-Left">↖</button>
+        <button data-pan="0" data-tilt="1" title="Tilt Up (W / ↑)">↑</button>
+        <button data-pan="1" data-tilt="1" title="Up-Right">↗</button>
+        <button data-pan="-1" data-tilt="0" title="Pan Left (A / ←)">←</button>
+        <button class="stop-btn" onclick="ptzStop()" title="Stop (Space)">STOP</button>
+        <button data-pan="1" data-tilt="0" title="Pan Right (D / →)">→</button>
+        <button data-pan="-1" data-tilt="-1" title="Down-Left">↙</button>
+        <button data-pan="0" data-tilt="-1" title="Tilt Down (S / ↓)">↓</button>
+        <button data-pan="1" data-tilt="-1" title="Down-Right">↘</button>
+      </div>
+
+      <div class="control-row">
+        <span>Speed</span>
+        <input id="speedSlider" type="range" min="0.1" max="1.0" step="0.1" value="0.5">
+        <span id="speedVal">0.5</span>
+      </div>
+      <div class="control-row">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input id="nudgeMode" type="checkbox">
+          <span>Tap-to-nudge (250ms step)</span>
+        </label>
+        <button onclick="ptzHome()">⌂ Home</button>
+      </div>
+      <p class="hint">
+        Hold directional buttons (or use <strong>WASD</strong> / <strong>Arrow keys</strong>) to pan &amp; tilt. Release to stop.
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>
+        <span>Camera Presets</span>
+        <button style="padding:3px 8px;font-size:12px" onclick="loadPresets()">↻</button>
+      </h3>
+      <div id="presetList" class="preset-list">
+        <div class="hint" style="margin:0">Configure credentials to load presets.</div>
+      </div>
+      <div class="preset-add">
+        <input id="newPresetName" type="text" placeholder="New preset name...">
+        <button onclick="savePreset()">Save</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<!-- Settings Modal -->
+<div id="settingsModal" class="modal-backdrop">
+  <div class="modal">
+    <h2>Camera Settings (100% Local)</h2>
+    <p class="sub">
+      Saved locally in <code>config.json</code> on this Mac (mode 0600). Never sent to external servers.
+    </p>
+    <div class="field">
+      <label>Camera Local IP</label>
+      <div style="display:flex;gap:8px">
+        <input id="cfgIp" type="text" placeholder="192.168.1.100">
+        <button onclick="discoverCameras()">🔍 Discover</button>
+      </div>
+      <div id="discoverResults" class="discover-results"></div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Username</label>
+        <input id="cfgUser" type="text" value="admin">
+      </div>
+      <div class="field">
+        <label>Local Device Password</label>
+        <input id="cfgPass" type="password" placeholder="Enter device password">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>RTSP Port</label>
+        <input id="cfgRtspPort" type="number" value="554">
+      </div>
+      <div class="field">
+        <label>ONVIF Port</label>
+        <input id="cfgOnvifPort" type="number" value="80">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button onclick="closeSettings()">Close</button>
+      <button id="btnSaveCfg" class="primary" onclick="saveSettings()">Save &amp; Connect</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+let currentStream = "amcrest_hd";
+let audioEnabled = false;
+let go2rtcPort = 1984;
+let hasPassword = false;
+let isMoving = false;
+let activeKey = null;
+
+function showToast(msg, kind = "") {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = "toast show " + kind;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = "toast"; }, 3200);
+}
+
+function openSettings() {
+  document.getElementById("settingsModal").classList.add("open");
+  document.getElementById("cfgPass").focus();
+}
+function closeSettings() {
+  document.getElementById("settingsModal").classList.remove("open");
+}
+
+document.getElementById("btnSettings").addEventListener("click", openSettings);
+document.getElementById("speedSlider").addEventListener("input", (e) => {
+  document.getElementById("speedVal").textContent = e.target.value;
+});
+
+function setStream(name) {
+  currentStream = name;
+  document.getElementById("btnHD").classList.toggle("active", name === "amcrest_hd");
+  document.getElementById("btnSD").classList.toggle("active", name === "amcrest_sd");
+  reloadStream();
+}
+
+function toggleAudio() {
+  audioEnabled = !audioEnabled;
+  const btn = document.getElementById("btnAudio");
+  btn.textContent = audioEnabled ? "🔊 Audio On" : "🔇 Audio Off";
+  btn.classList.toggle("active", audioEnabled);
+  reloadStream();
+}
+
+function reloadStream() {
+  const frame = document.getElementById("streamFrame");
+  const placeholder = document.getElementById("videoPlaceholder");
+  if (!hasPassword) {
+    frame.style.display = "none";
+    frame.src = "about:blank";
+    placeholder.style.display = "block";
+    return;
+  }
+  placeholder.style.display = "none";
+  frame.style.display = "block";
+  const ts = Date.now();
+  const media = audioEnabled ? "video+audio" : "video";
+  frame.src = `http://127.0.0.1:${go2rtcPort}/stream.html?src=${encodeURIComponent(currentStream)}&mode=mse,webrtc,hls,mjpeg&media=${media}&_=${ts}`;
+}
+
+function takeSnapshot() {
+  if (!hasPassword) { openSettings(); return; }
+  window.open(`/api/snapshot?stream=${encodeURIComponent(currentStream)}`, "_blank");
+}
+
+function toggleFullscreen() {
+  const el = document.getElementById("videoStage");
+  if (!document.fullscreenElement) {
+    el.requestFullscreen?.();
+  } else {
+    document.exitFullscreen?.();
+  }
+}
+
+async function loadConfigAndStatus() {
+  const cfg = await fetch("/api/config").then(r => r.json());
+  go2rtcPort = cfg.go2rtc_port || 1984;
+  hasPassword = !!cfg.has_password;
+
+  document.getElementById("camTitle").textContent = cfg.camera_name || "Amcrest Local Viewer";
+  document.getElementById("camIpBadge").textContent = cfg.ip || "Not set";
+  document.getElementById("placeholderIp").textContent = cfg.ip || "Not set";
+  document.getElementById("cfgIp").value = cfg.ip || "";
+  document.getElementById("cfgUser").value = cfg.username || "admin";
+  document.getElementById("cfgRtspPort").value = cfg.rtsp_port || 554;
+  document.getElementById("cfgOnvifPort").value = cfg.onvif_port || 80;
+  document.getElementById("cfgPass").placeholder = hasPassword ? "(saved — leave blank to keep)" : "Enter device password";
+
+  const st = await fetch("/api/status").then(r => r.json());
+  const dot = document.getElementById("statusDot");
+  if (st.camera_rtsp_reachable && st.go2rtc_running && hasPassword) {
+    dot.className = "dot ok";
+  } else if (st.camera_rtsp_reachable) {
+    dot.className = "dot warn";
+  } else {
+    dot.className = "dot err";
+  }
+
+  reloadStream();
+  if (hasPassword) {
+    loadPresets();
+  } else {
+    openSettings();
+  }
+}
+
+async function discoverCameras() {
+  const box = document.getElementById("discoverResults");
+  box.innerHTML = '<div class="hint" style="margin:0">Scanning local LAN (UDP 37810)...</div>';
+  try {
+    const res = await fetch("/api/discover").then(r => r.json());
+    if (!res.ok || !res.cameras.length) {
+      box.innerHTML = '<div class="hint" style="margin:0">No Amcrest cameras responded. Make sure camera is powered on.</div>';
+      return;
+    }
+    box.innerHTML = "";
+    for (const c of res.cameras) {
+      const row = document.createElement("div");
+      row.className = "discover-item";
+      row.innerHTML = `<span><strong>${c.ip}</strong> · ${c.model} (${c.name || c.mac})</span>`;
+      const btn = document.createElement("button");
+      btn.textContent = "Use";
+      btn.style.padding = "3px 8px";
+      btn.onclick = () => {
+        document.getElementById("cfgIp").value = c.ip;
+        showToast(`Selected ${c.ip}`, "ok");
+      };
+      row.appendChild(btn);
+      box.appendChild(row);
+    }
+  } catch (e) {
+    box.innerHTML = `<div class="hint" style="margin:0;color:#fca5a5">${e}</div>`;
+  }
+}
+
+async function saveSettings() {
+  const btn = document.getElementById("btnSaveCfg");
+  btn.disabled = true;
+  btn.textContent = "Connecting...";
+  try {
+    const payload = {
+      ip: document.getElementById("cfgIp").value.trim(),
+      username: document.getElementById("cfgUser").value.trim(),
+      password: document.getElementById("cfgPass").value,
+      rtsp_port: parseInt(document.getElementById("cfgRtspPort").value, 10) || 554,
+      onvif_port: parseInt(document.getElementById("cfgOnvifPort").value, 10) || 80,
+    };
+    const res = await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).then(r => r.json());
+
+    document.getElementById("cfgPass").value = "";
+    if (!res.ok) {
+      showToast(res.error || "Failed to save", "err");
+    } else if (res.onvif_error) {
+      showToast("Saved, but ONVIF auth failed: " + res.onvif_error, "err");
+      await loadConfigAndStatus();
+    } else {
+      const m = res.onvif_info?.model || "Amcrest";
+      showToast(`Connected to ${m} locally!`, "ok");
+      closeSettings();
+      await loadConfigAndStatus();
+    }
+  } catch (e) {
+    showToast("Error: " + e, "err");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Save & Connect";
+  }
+}
+
+// PTZ Controls
+async function ptzMove(panDir, tiltDir) {
+  if (!hasPassword) { openSettings(); return; }
+  const speed = parseFloat(document.getElementById("speedSlider").value) || 0.5;
+  isMoving = true;
+  try {
+    const res = await fetch("/api/ptz/move", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pan: panDir * speed, tilt: tiltDir * speed }),
+    }).then(r => r.json());
+    if (!res.ok) showToast(res.error || "PTZ error", "err");
+  } catch (e) {
+    showToast("PTZ error: " + e, "err");
+  }
+}
+
+async function ptzStop() {
+  if (!hasPassword) return;
+  isMoving = false;
+  try {
+    await fetch("/api/ptz/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  } catch (_) {}
+}
+
+async function ptzHome() {
+  if (!hasPassword) { openSettings(); return; }
+  const res = await fetch("/api/ptz/home", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(r => r.json());
+  if (!res.ok) showToast(res.error || "Home not supported on this firmware", "err");
+  else showToast("Moving to Home", "ok");
+}
+
+document.querySelectorAll("#dpad button[data-pan]").forEach((btn) => {
+  const pan = parseFloat(btn.dataset.pan);
+  const tilt = parseFloat(btn.dataset.tilt);
+
+  btn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    ptzMove(pan, tilt);
+    if (document.getElementById("nudgeMode").checked) {
+      setTimeout(ptzStop, 250);
+    }
+  });
+  btn.addEventListener("pointerup", () => {
+    if (!document.getElementById("nudgeMode").checked) ptzStop();
+  });
+  btn.addEventListener("pointerleave", () => {
+    if (isMoving && !document.getElementById("nudgeMode").checked) ptzStop();
+  });
+});
+
+// Keyboard PTZ (WASD / Arrow Keys / Space)
+const keyMap = {
+  ArrowUp: [0, 1], w: [0, 1], W: [0, 1],
+  ArrowDown: [0, -1], s: [0, -1], S: [0, -1],
+  ArrowLeft: [-1, 0], a: [-1, 0], A: [-1, 0],
+  ArrowRight: [1, 0], d: [1, 0], D: [1, 0],
+};
+window.addEventListener("keydown", (e) => {
+  if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+  if (e.code === "Space") { e.preventDefault(); ptzStop(); return; }
+  if (keyMap[e.key] && activeKey !== e.key) {
+    e.preventDefault();
+    activeKey = e.key;
+    const [p, t] = keyMap[e.key];
+    ptzMove(p, t);
+  }
+});
+window.addEventListener("keyup", (e) => {
+  if (activeKey === e.key) {
+    activeKey = null;
+    ptzStop();
+  }
+});
+
+// Presets
+async function loadPresets() {
+  const list = document.getElementById("presetList");
+  list.innerHTML = '<div class="hint" style="margin:0">Loading presets...</div>';
+  try {
+    const res = await fetch("/api/ptz/presets").then(r => r.json());
+    if (!res.ok) {
+      list.innerHTML = `<div class="hint" style="margin:0;color:#fca5a5">${res.error}</div>`;
+      return;
+    }
+    if (!res.presets.length) {
+      list.innerHTML = '<div class="hint" style="margin:0">No presets saved yet.</div>';
+      return;
+    }
+    list.innerHTML = "";
+    for (const p of res.presets) {
+      const item = document.createElement("div");
+      item.className = "preset-item";
+      const label = document.createElement("span");
+      label.textContent = p.name;
+      label.onclick = () => gotoPreset(p.token, p.name);
+      const del = document.createElement("button");
+      del.className = "danger";
+      del.style.padding = "2px 7px";
+      del.textContent = "✕";
+      del.onclick = () => removePreset(p.token);
+      item.appendChild(label);
+      item.appendChild(del);
+      list.appendChild(item);
+    }
+  } catch (e) {
+    list.innerHTML = `<div class="hint" style="margin:0;color:#fca5a5">${e}</div>`;
+  }
+}
+
+async function gotoPreset(token, name) {
+  const res = await fetch("/api/ptz/presets/goto", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  }).then(r => r.json());
+  if (!res.ok) showToast(res.error || "Failed", "err");
+  else showToast(`Moving to "${name}"`, "ok");
+}
+
+async function savePreset() {
+  const input = document.getElementById("newPresetName");
+  const name = input.value.trim();
+  if (!name) return;
+  const res = await fetch("/api/ptz/presets/set", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  }).then(r => r.json());
+  if (!res.ok) showToast(res.error || "Failed to save preset", "err");
+  else {
+    input.value = "";
+    showToast(`Saved preset "${name}"`, "ok");
+    loadPresets();
+  }
+}
+
+async function removePreset(token) {
+  const res = await fetch("/api/ptz/presets/remove", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  }).then(r => r.json());
+  if (!res.ok) showToast(res.error || "Failed to remove preset", "err");
+  else loadPresets();
+}
+
+loadConfigAndStatus();
+</script>
+</body>
+</html>

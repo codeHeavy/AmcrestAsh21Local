@@ -1,0 +1,55 @@
+mqtt:
+  enabled: false
+
+go2rtc:
+  streams:
+    living_room:
+      # 1080p H.265 + AAC main stream (requires &unicast=true&proto=Onvif on ASH21-B-V2)
+      - rtsp://{FRIGATE_CAM_USER}:{FRIGATE_RTSP_PASS}@{FRIGATE_CAM_IP}:554/cam/realmonitor?channel=1&subtype=0&unicast=true&proto=Onvif
+    living_room_sub:
+      # Lower-resolution sub-stream for low-CPU object detection
+      - rtsp://{FRIGATE_CAM_USER}:{FRIGATE_RTSP_PASS}@{FRIGATE_CAM_IP}:554/cam/realmonitor?channel=1&subtype=1&unicast=true&proto=Onvif
+
+cameras:
+  living_room:
+    enabled: true
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/living_room
+          input_args: preset-rtsp-restream
+          roles:
+            - record
+        - path: rtsp://127.0.0.1:8554/living_room_sub
+          input_args: preset-rtsp-restream
+          roles:
+            - detect
+    detect:
+      enabled: true
+      fps: 5
+    record:
+      enabled: true
+      retain:
+        days: 3
+        mode: motion
+      alerts:
+        retain:
+          days: 14
+    snapshots:
+      enabled: true
+      retain:
+        default: 14
+    live:
+      streams:
+        Main (1080p): living_room
+        Sub: living_room_sub
+    onvif:
+      # Points at our local ONVIF-to-DVRIP (TCP 37777) PTZ bridge container
+      host: amcrest-ptz-bridge
+      port: 8088
+      user: "{FRIGATE_CAM_USER}"
+      password: "{FRIGATE_CAM_PASS}"
+
+detectors:
+  cpu1:
+    type: cpu
+    num_threads: 3

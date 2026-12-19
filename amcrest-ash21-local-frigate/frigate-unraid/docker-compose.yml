@@ -1,0 +1,53 @@
+services:
+  amcrest-ptz-bridge:
+    container_name: amcrest-ptz-bridge
+    build: ./bridge
+    restart: unless-stopped
+    environment:
+      - CAM_IP=${CAM_IP:-192.168.1.100}
+      - CAM_USER=${CAM_USER:-admin}
+      - CAM_PASS=${CAM_PASS}
+      - CAM_DVRIP_PORT=37777
+      - BRIDGE_HOST=0.0.0.0
+      - BRIDGE_PORT=8088
+      - PRESETS_FILE=/data/presets.json
+    volumes:
+      - /mnt/user/appdata/frigate/ptz-bridge:/data
+    ports:
+      - "8088:8088"
+
+  frigate:
+    container_name: frigate
+    image: ghcr.io/blakeblackshear/frigate:stable
+    restart: unless-stopped
+    privileged: false
+    shm_size: "256mb"
+    depends_on:
+      - amcrest-ptz-bridge
+    environment:
+      - TZ=${TZ:-America/Los_Angeles}
+      - FRIGATE_CAM_IP=${CAM_IP:-192.168.1.100}
+      - FRIGATE_CAM_USER=${CAM_USER:-admin}
+      - FRIGATE_CAM_PASS=${CAM_PASS}
+      - FRIGATE_RTSP_PASS=${RTSP_PASS}
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /mnt/user/appdata/frigate/config:/config
+      - /mnt/user/data/frigate/media:/media/frigate
+      - type: tmpfs
+        target: /tmp/cache
+        tmpfs:
+          size: 512000000
+    labels:
+      - "net.unraid.docker.webui=http://[IP]:[PORT:5000]"
+      - "net.unraid.docker.icon=https://raw.githubusercontent.com/blakeblackshear/frigate/dev/web/public/images/favicon.ico"
+    ports:
+      - "8971:8971"   # Frigate UI (authenticated HTTPS)
+      - "5000:5000"   # Frigate UI (internal LAN HTTP)
+      - "8554:8554"   # RTSP restream
+      - "8555:8555/tcp" # WebRTC over TCP
+      - "8555:8555/udp" # WebRTC over UDP
+    # Optional: Uncomment if your Unraid server has an Intel iGPU (QuickSync) or Coral TPU:
+    # devices:
+    #   - /dev/dri/renderD128:/dev/dri/renderD128
+    #   - /dev/bus/usb:/dev/bus/usb
